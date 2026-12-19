@@ -474,7 +474,7 @@ function updPeople(dt,t){for(const p of people){if(p.job==='warrior'){updWarrior
    if(walk)p.ph+=dt*8;const sw=walk?Math.sin(p.ph)*.6:0;u.legs[0].rotation.x=sw;u.legs[1].rotation.x=-sw;u.arms[0].rotation.x=walk?-sw*.7:ax0;u.arms[1].rotation.x=walk?sw*.7:ax1;u.axe.visible=u.bucket.visible=u.log.visible=u.bund.visible=u.stone.visible=false;
    p.g.rotation.y=Math.atan2(p.fx,p.fz);p.g.position.set(p.x,getH(p.x,p.z)-crouch,p.z);p.g.rotation.x=0;continue}
   if(p.st==='idle'){p.t-=dt;if(p.t<=0){if(pickTask(p))p.st='go';else{p.t=3+R01()*3;if(R01()<.5){const a=R01()*6.28,rr=homeR(p.home)+R01()*5;p.tx=p.home.position.x+Math.cos(a)*rr;p.tz=p.home.position.z+Math.sin(a)*rr;p.st='back'}}}}
-  else if(p.st==='go'||p.st==='back'){if(p.wp&&Math.hypot(p.wp[0]-p.x,p.wp[1]-p.z)<1)p.wp=null;const gx=p.wp?p.wp[0]:p.tx,gz=p.wp?p.wp[1]:p.tz,dx=gx-p.x,dz=gz-p.z,d=Math.hypot(dx,dz)+(p.wp?5:0);p.ck=(p.ck||0)+dt;
+  else if(p.st==='go'||p.st==='back'){const pk=p.st+(p.tx|0)+','+(p.tz|0);if(p.pk!==pk){p.pk=pk;p.path=planWalk(p);p.pi=0;p.wp=null;if(!p.path&&p.st==='go'){if(p.work&&p.work.obj)p.work.obj.userData.claim=null;p.work=null;p.st='idle';p.t=4+R01()*4;p.pk=null;continue}}if(p.path&&!p.wp&&p.pi<p.path.length)p.wp=p.path[p.pi++];if(p.wp&&Math.hypot(p.wp[0]-p.x,p.wp[1]-p.z)<1)p.wp=null;const gx=p.wp?p.wp[0]:p.tx,gz=p.wp?p.wp[1]:p.tz,dx=gx-p.x,dz=gz-p.z,d=Math.hypot(dx,dz)+(p.wp?5:0);p.ck=(p.ck||0)+dt;
    if(p.ck>2.5){const fd=Math.hypot(p.tx-p.x,p.tz-p.z),moved=(p.last??1e9)-fd;p.ck=0;p.last=fd;if(moved<.8&&fd>.4){p.stk=(p.stk||0)+1;const ux=(p.tx-p.x)/(fd||1),uz=(p.tz-p.z)/(fd||1),sd=p.stk%2?1:-1;p.wp=[p.x-uz*sd*9+ux*3,p.z+ux*sd*9+uz*3];p.last=null;
     if(p.stk>4){p.wp=null;p.stk=0;if(p.st==='go'){if(p.work&&p.work.obj)p.work.obj.userData.claim=null;p.work=null;p.st='back';const[hx,hz]=hutWorld(p.home,(R01()-.5)*5,homeR(p.home)+R01()*2);p.tx=hx;p.tz=hz}else{p.x=p.tx;p.z=p.tz}}}}
    if(d<.4&&!p.wp){p.stk=0;if(p.st==='go'){p.st='work';p.t=p.work?(p.work.kind==='site'?9:8):p.job==='fish'?13:p.job==='water'?5:1e9;if(p.work){const o=p.work.obj?p.work.obj.position:p.work.site;p.fx=o.x-p.x;p.fz=o.z-p.z}}else{p.st='idle';p.t=3+R01()*7;if(p.carry==='log'||p.carry==='stone')pileAdd(p.home,p.carry,p.amt||3);if(p.carry==='log'){store.l+=p.amt||3;pop(p.x,getH(p.x,p.z)+3,p.z,'log',p.amt||3);renderTray()}else if(p.carry==='stone'){store.s+=p.amt||3;pop(p.x,getH(p.x,p.z)+3,p.z,'stone',p.amt||3);renderTray()}else if(p.carry==='bund'){store.f+=2;pop(p.x,getH(p.x,p.z)+3,p.z,'food',2)}p.carry=null}}
@@ -691,7 +691,9 @@ cv.addEventListener('pointerdown',e=>{if(e.target!==cv)return;cv.setPointerCaptu
  if(tool==='river'){if(!addRiver(p.x,p.z))undo.pop();else{paintTerrain();snapAll();save()}return}
  if(tool==='volcano'){if(!addVolcano(p.x,p.z))undo.pop();else{paintTerrain();snapAll();save()}return}
  painting=true;stroke={level:getH(p.x,p.z)};hit=p});
-function endStroke(){painting=false;paintTerrain();save()}
+function endStroke(){painting=false;paintTerrain();walkReady=0;save()}
+let walkReady=0;
+function planWalk(p){if(!walkReady){buildWalk();walkReady=1}const tx=p.tx,tz=p.tz;const path=astar(p.x,p.z,(x,z)=>Math.hypot(x-tx,z-tz)<4,tx,tz,true);if(!path)return null;const pts=[];for(let i=2;i<path.length-1;i+=3)pts.push([gX(path[i]),gZ(path[i])]);return pts}
 cv.addEventListener('pointermove',e=>{const pp=ptrs.get(e.pointerId);if(pp){pp.x=e.clientX;pp.y=e.clientY}
  if(drag&&drag.k==='pinch'){if(ptrs.size===2){const n=pinchInfo();orb.d=clamp(orb.d*drag.d/n.d,25,1800);panBy(n.mx-drag.mx,n.my-drag.my);Object.assign(drag,n);applyOrbit()}return}
  if(drag)lastDrag=performance.now();if(drag&&drag.k==='orbit'){orb.th-=(e.clientX-drag.x)*.006;orb.ph=clamp(orb.ph-(e.clientY-drag.y)*.005,.12,1.5);drag.x=e.clientX;drag.y=e.clientY;applyOrbit();return}
@@ -949,13 +951,13 @@ function buildWalk(){const d=GC/2;for(let g=0;g<GN*GN;g++){const x=gX(g),z=gZ(g)
 function buildObs(){OBS.fill(0);obsList=[];for(const o of objs){const ty=o.userData.type,fp=FP[ty];if(!fp||ty==='farm'||ty==='dock'||o.userData.fall)continue;const wall=ty==='wall'||ty==='fence'||ty==='gate';const id=obsList.push({o,wall})-1,r=fp+.6;
  const i0=Math.floor((o.position.x-r+S/2)/GC),i1=Math.floor((o.position.x+r+S/2)/GC),j0=Math.floor((o.position.z-r+S/2)/GC),j1=Math.floor((o.position.z+r+S/2)/GC);
  for(let j=Math.max(0,j0);j<=Math.min(GN-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(GN-1,i1);i++){const g=j*GN+i;if(Math.hypot(gX(g)-o.position.x,gZ(g)-o.position.z)<=r+GC*.5&&!(OBS[g]&&!obsList[OBS[g]-1].wall))OBS[g]=id+1}}}
-function astar(sx,sz,goal,gx,gz){const s=gIdx(sx,sz),G=new Float32Array(GN*GN).fill(1e9),from=new Int32Array(GN*GN).fill(-1),closed=new Uint8Array(GN*GN),hp=[];
+function astar(sx,sz,goal,gx,gz,noObs){const s=gIdx(sx,sz),G=new Float32Array(GN*GN).fill(1e9),from=new Int32Array(GN*GN).fill(-1),closed=new Uint8Array(GN*GN),hp=[];
  const push=(n,f)=>{hp.push([f,n]);let i=hp.length-1;while(i>0){const q=(i-1)>>1;if(hp[q][0]<=hp[i][0])break;[hp[q],hp[i]]=[hp[i],hp[q]];i=q}};
  const pop=()=>{const tp=hp[0],last=hp.pop();if(hp.length){hp[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<hp.length&&hp[l][0]<hp[m][0])m=l;if(r<hp.length&&hp[r][0]<hp[m][0])m=r;if(m===i)break;[hp[m],hp[i]]=[hp[i],hp[m]];i=m}}return tp};
  G[s]=0;push(s,0);let it=0,end=-1;
  while(hp.length&&it++<90000){const n=pop()[1];if(closed[n])continue;closed[n]=1;if(goal(gX(n),gZ(n))){end=n;break}const nx=n%GN,nz=(n/GN)|0;
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dz)continue;const mx=nx+dx,mz=nz+dz;if(mx<0||mz<0||mx>=GN||mz>=GN)continue;const m=mz*GN+mx;if(closed[m]||(!WALK[m]&&m!==s))continue;
-   let c=dx&&dz?1.414:1;const ob=OBS[m];if(ob){if(obsList[ob-1].wall)c+=26;else if(!goal(gX(m),gZ(m)))continue}const ng=G[n]+c;if(ng<G[m]){G[m]=ng;from[m]=n;push(m,ng+Math.hypot(gx-gX(m),gz-gZ(m))/GC)}}}
+   let c=dx&&dz?1.414:1;const ob=noObs?0:OBS[m];if(ob){if(obsList[ob-1].wall)c+=26;else if(!goal(gX(m),gZ(m)))continue}const ng=G[n]+c;if(ng<G[m]){G[m]=ng;from[m]=n;push(m,ng+Math.hypot(gx-gX(m),gz-gZ(m))/GC)}}}
  if(end<0)return null;const path=[];for(let n=end;n>=0;n=from[n]){path.push(n);if(n===s)break}return path.reverse()}
 function routeFoe(f){let goalFn,gx,gz;if(f.st==='in'){f.tg=pickRaidTarget(f,f.kind);if(!f.tg){f.st='out';return routeFoe(f)}const o=f.tg,rr=(FP[o.userData.type]||4)+2;gx=o.position.x;gz=o.position.z;goalFn=(x,z)=>Math.hypot(x-gx,z-gz)<rr}else{gx=f.lx;gz=f.lz;goalFn=(x,z)=>Math.hypot(x-gx,z-gz)<5}
  f.path=astar(f.x,f.z,goalFn,gx,gz);f.pi=1;f.atk=null;if(!f.path){f.noPath=(f.noPath||0)+1}}
