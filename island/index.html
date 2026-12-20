@@ -717,7 +717,7 @@ cv.addEventListener('pointerdown',e=>{if(e.target!==cv)return;cv.setPointerCaptu
  painting=true;stroke={level:getH(p.x,p.z)};hit=p});
 function endStroke(){painting=false;paintTerrain();walkReady=0;save()}
 let walkReady=0;
-function planWalk(p){if(!walkReady){buildWalk();walkReady=1}const tx=p.tx,tz=p.tz;const path=astar(p.x,p.z,(x,z)=>Math.hypot(x-tx,z-tz)<4,tx,tz,true);if(!path)return null;const pts=[];for(let i=2;i<path.length-1;i+=3)pts.push([gX(path[i]),gZ(path[i])]);return pts}
+function planWalk(p){if(!walkReady){buildWalk();walkReady=1}const tx=p.tx,tz=p.tz;let path=astar(p.x,p.z,(x,z)=>Math.hypot(x-tx,z-tz)<4,tx,tz,true);if(!path&&p.st==='go'){path=astar(p.x,p.z,(x,z)=>Math.hypot(x-tx,z-tz)<14,tx,tz,true);if(path&&path.length){const e=path[path.length-1];p.tx=gX(e);p.tz=gZ(e);p.pk=p.st+(p.tx|0)+','+(p.tz|0)}}if(!path)return null;const pts=[];for(let i=2;i<path.length-1;i+=3)pts.push([gX(path[i]),gZ(path[i])]);return pts}
 cv.addEventListener('pointermove',e=>{const pp=ptrs.get(e.pointerId);if(pp){pp.x=e.clientX;pp.y=e.clientY}
  if(drag&&drag.k==='pinch'){if(ptrs.size===2){const n=pinchInfo();orb.d=clamp(orb.d*drag.d/n.d,25,1800);panBy(n.mx-drag.mx,n.my-drag.my);Object.assign(drag,n);applyOrbit()}return}
  if(drag)lastDrag=performance.now();if(drag&&drag.k==='orbit'){orb.th-=(e.clientX-drag.x)*.006;orb.ph=clamp(orb.ph-(e.clientY-drag.y)*.005,.12,1.5);drag.x=e.clientX;drag.y=e.clientY;applyOrbit();return}
