@@ -1257,16 +1257,20 @@ function fxWhirl(M){const g=new THREE.Group(),c=document.createElement('canvas')
  g.position.set(-2.5,-1.3,2.1);M.m.add(g);return{o:g,p:M.m,t:0,life:5.2,up:f=>{const e=smooth01((f.t-1.05)/1)*(1-smooth01((f.t-4.2)/.9));g.scale.set(.3+e*.8,Math.max(.001,e),.3+e*.8);g.rotation.z=.07*GSN(f.t*3);L.forEach((l,k)=>{l.tx.offset.x-=.03+k*.012;l.tx.offset.y-=.012;l.m.material.opacity=.7*e});for(const q of dr){const h=(q.h+f.t*.28)%1,r=.4+Math.pow(h,1.6)*2.1,a=q.a+f.t*q.s;q.d.position.set(GSN(a)*r,h*4.4,Math.cos(a)*r)}}}}
 const GFX={bloom:fxBloom,gale:fxGale,whirlpool:fxWhirl};
 /* ================= POSE STUDIO: drag a god into shape, pick a face, press play ================= */
-let GM={at:0,m:{}};const GMK='pf-god-moves-v1';try{const v=JSON.parse(localStorage.getItem(GMK));if(v&&v.m)GM=v}catch(e){}
+let GM={at:0,m:{}};const GMK='pf-god-moves-v1';try{const v=JSON.parse(localStorage.getItem(GMK));if(v&&v.m)GM=v}catch(e){}setTimeout(()=>gmFix(),0);
 let gmT=0;function gmSave(){GM.at=Date.now();clearTimeout(gmT);gmT=setTimeout(()=>{try{localStorage.setItem(GMK,JSON.stringify(GM))}catch(e){}try{if(dbReady&&dbRef)dbRef('godmoves').set({at:GM.at,j:JSON.stringify(GM.m)}).catch(()=>{})}catch(e){}},400)}
-async function gmPull(){try{if(!dbReady||!dbRef)return;const d=await dbRef('godmoves').get();if(d.exists){const v=d.data();if(v.at>GM.at)GM={at:v.at,m:JSON.parse(v.j)}}}catch(e){}}
-const gClone=o=>JSON.parse(JSON.stringify(o)),rnd=v=>Array.isArray(v)?v.map(rnd):+(+v).toFixed(3);
+async function gmPull(){try{if(!dbReady||!dbRef)return;const d=await dbRef('godmoves').get();if(d.exists){const v=d.data();if(v.at>GM.at){GM={at:v.at,m:JSON.parse(v.j)};gmFix()}}}catch(e){}}
+const gClone=o=>JSON.parse(JSON.stringify(o)),rnd=v=>Array.isArray(v)?v.map(rnd):Number.isFinite(+v)?+(+v).toFixed(3):0;
+/* a saved pose from an older version may lack newer settings: fill the gaps, never lose the pose */
+function fixKey(k){for(const q in PBASE){const d=PBASE[q],v=k[q];if(Array.isArray(d)?!(Array.isArray(v)&&v.length===3&&v.every(n=>typeof n==='number'&&Number.isFinite(n))&&(q[0]==='f'||Math.hypot(...v)>.001)):!(typeof v==='number'&&Number.isFinite(v)))k[q]=gClone(d)}return k}
+function fixMove(e){if(!e||!Array.isArray(e.keys)||e.keys.length<2)return null;e.keys.forEach(fixKey);let last=-1;e.keys.forEach((k,i)=>{if(!Number.isFinite(k.t)||(i&&k.t<=last))k.t=i?last+.5:0;last=k.t});e.dur=last;return e}
+const gmFix=()=>{for(const n in GM.m){let f=null;try{f=fixMove(GM.m[n])}catch(e){}if(f)GM.m[n]=f;else delete GM.m[n]}};
 const FACEPICK=['warm','cute','chuckle','grin','laugh','bliss','calm','knowing','smirk','awe','focus','stern','cold','command','snarl','roar'];
 /* the built-in version of a move as a list of poses */
 function moveDefault(g,n){const [dur,fn]=GMOVES[g.moves][n],loop=n==='idle',F=g.face&&FEEL[g.face];let keys;if(fn.keys)keys=gClone(fn.keys);else{const ts=[0,1,2,3,4,5,6].map(i=>i/6*dur);keys=ts.map(t=>{const p=fn(t),o={t:rnd(t)};for(const k in PBASE)o[k]=rnd(p[k]);return o})}
  for(const k of keys)for(const q in PBASE)if(k[q]===undefined)k[q]=gClone(PBASE[q]);
  if(F)keys.forEach((k,i)=>{if(k.mood)return;if(!loop){const u=(k.t+.01)/dur;k.mood=(F.act.find(a=>u<a[0])||F.act[F.act.length-1])[1]}else k.mood=F.idle?F.idle[i%F.idle.length][0]:'warm'});return{dur,loop,keys}}
-const moveKey=(g,n)=>g.moves+'.'+n,moveUser=(g,n)=>g.moves&&GM.m[moveKey(g,n)];
+const moveKey=(g,n)=>g.moves+'.'+n,moveUser=(g,n)=>{const e=g.moves&&GM.m[moveKey(g,n)];return e?fixMove(e):e};
 /* what actually plays: his version if there is one, always starting and ending in the standing pose */
 function moveOf(g,n){const u=moveUser(g,n),iu=moveUser(g,'idle');if(!u&&(n==='idle'||!iu)){const[dur,fn]=GMOVES[g.moves][n];return{dur,fn,keys:fn.keys||null,user:0}}
  const e=gClone(u||moveDefault(g,n));if(n!=='idle'){const s=iu?iu.keys[0]:moveDefault(g,'idle').keys[0];for(const i of[0,e.keys.length-1]){const k=e.keys[i];for(const q in PBASE)if(q!=='yaw'&&q!=='fyaw')k[q]=gClone(s[q])}}
@@ -1293,7 +1297,7 @@ const edKey=()=>ED.e.keys[ED.sel];
 function edPush(){ED.un.push(JSON.stringify([ED.e,ED.sel]));if(ED.un.length>60)ED.un.shift();if(ED.play)edPlay(false)}
 function edSync(){const e=ED.e,K=e.keys;if(e.loop){const a=K[0],z=K[K.length-1],t=z.t;for(const q in a)if(q!=='t')z[q]=gClone(a[q])}e.dur=K[K.length-1].t}
 function edStore(){edSync();ED.dirty[ED.name]=1;GM.m[moveKey(ED.M.g,ED.name)]=gClone(ED.e);gmSave()}
-function edCommit(){for(const q in PBASE)edKey()[q]=rnd(edKey()[q]);edStore();edThumb(ED.sel);edShow()}
+function edCommit(){fixKey(edKey());for(const q in PBASE)edKey()[q]=rnd(edKey()[q]);edStore();edThumb(ED.sel);edShow()}
 function edApply(){const k=edKey();ED.t=k.t;ED.pos.apply(k,k.t)}
 function edPlay(on){ED.play=on;ED.until=0;ED.t=on?0:edKey().t;edFx(on);if(on){const e=ED.e;edSync();ED.fn=ED.name==='idle'?keyPose(e.keys,1):(()=>{const s=(moveUser(ED.M.g,'idle')||moveDefault(ED.M.g,'idle')).keys[0],kk=gClone(e.keys);for(const i of[0,kk.length-1])for(const q in PBASE)if(q!=='yaw'&&q!=='fyaw')kk[i][q]=gClone(s[q]);return keyPose(kk)})()}else edApply();const b=$('gst').querySelector('[data-a=play]');b.innerHTML=(on?EI.stop:EI.play)+'<b>'+(on?'Stop':'Play')+'</b>';$('gsth').style.visibility=on?'hidden':'visible'}
 function edFx(on){if(ED.fx){const k=GV.fx.indexOf(ED.fx);if(k>=0)GV.fx.splice(k,1);ED.fx.p.remove(ED.fx.o);ED.fx=null}if(on&&GFX[ED.name]){ED.fx=GFX[ED.name](ED.M);ED.fx.rate=GMOVES[ED.M.g.moves][ED.name][0]/ED.e.dur;GV.fx.push(ED.fx)}}
@@ -1383,7 +1387,7 @@ function openGods(page){page=page===1?1:0;if(GV)closeGods();let el=$('gods');if(
  GODS.forEach((g,i)=>{const got=gl=>{if(GV!==me)return;const m=gl.scene,holder=new THREE.Group();holder.add(m);m.traverse(o=>{if(o.isMesh){o.castShadow=!!o.isSkinnedMesh;o.frustumCulled=false;const mt=o.material;if(mt&&o.isSkinnedMesh){mt.metalness=0;mt.needsUpdate=true}}});
    const face=g.face?faceMake(g.face):null;if(g.glow)windGlass(m,face);else liveSkin(m,face);const mx=new THREE.AnimationMixer(m),acts={};for(const c of gl.animations)acts[c.name]=mx.clipAction(c);if(acts.idle){acts.idle.play();mx.setTime(.01)}m.updateMatrixWorld(true);const B=gBones(m);
    const top=gWP(B.HeadTop_End||B.Head).y,low=Math.min(gWP(B.LeftToeBase).y,gWP(B.RightToeBase).y),f=gFacing(B),s=g.h/(top-low);
-   const base=captureBase(m,B),mv={};if(g.moves){const cl=[];for(const k in GMOVES[g.moves]){mv[k]=moveOf(g,k);cl.push(bakeMove(m,B,k,mv[k].dur,mv[k].fn,base))}mx.stopAllAction();for(const c of cl)acts[c.name]=mx.clipAction(c);acts.idle.play()}
+   const base=captureBase(m,B),mv={};if(g.moves){const cl=[];for(const k in GMOVES[g.moves]){try{mv[k]=moveOf(g,k);cl.push(bakeMove(m,B,k,mv[k].dur,mv[k].fn,base))}catch(e){console.warn('using the built-in move',k,e);const[dur,fn]=GMOVES[g.moves][k];mv[k]={dur,fn,keys:fn.keys||null,user:0};cl.push(bakeMove(m,B,k,dur,fn,base))}}mx.stopAllAction();for(const c of cl)acts[c.name]=mx.clipAction(c);acts.idle.play()}
    m.scale.multiplyScalar(s);m.rotation.y-=Math.atan2(f.x,f.z);m.position.y-=low*s;holder.position.copy(slots[i]);holder.rotation.y=i===0?.25:i===2?-.25:0;sc.add(holder);me.models[i]={g,face,B,base,mv,m:holder,mx,acts,cur:'idle'};fin(true)};
   const L=new THREE.GLTFLoader();L.load('assets/'+g.file,got,undefined,()=>L.load(GH+'assets/'+g.file,got,undefined,()=>fin(false)))});
  $('godcards').innerHTML=GODS.map((g,i)=>'<div class="gcard"><b>'+g.name+'</b><span class="gt">'+g.title+'</span><span class="gl">'+g.line+'</span><div class="gp">'+g.powers.map(p=>'<button data-g="'+i+'" data-p="'+p[0]+'">'+gico(p[2])+p[1]+'</button>').join('')+(g.moves?'<button class="ed" data-e="'+i+'">'+EI.fig+'Pose</button>':'')+'</div></div>').join('');
