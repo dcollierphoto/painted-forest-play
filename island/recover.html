@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Island rescue</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;background:#f6efe0;color:#2a1d14;max-width:760px;margin:0 auto;padding:20px}h1{font-size:26px;margin:0 0 4px}.card{background:#fff;border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:0 1px 4px #0002}.card b{font-size:18px}.meta{color:#6a5a48;font-size:14px}button{font:700 15px system-ui;border:0;border-radius:10px;padding:9px 14px;margin:8px 8px 0 0;cursor:pointer;background:#f4b63f}button.alt{background:#e8dcc4}.ok{color:#2f8a3a;font-weight:700}.warn{background:#fde6e0}</style></head><body>
+<h1>Island rescue</h1><p>This page looks for every island saved in this browser. Nothing is changed unless you press a button.</p><div id="list">Looking...</div>
+<script>
+const LS='pf-island-save-v5',NAMES={'':'Home island','-isle0':'Gull Rock','-isle1':"Chief Toa's isle",'-isle2':'Smoke Isle','-isle3':"Chief Mareva's isle",'-isle4':'Palm Reach','-isle5':"Chief Kaimana's isle"};
+function get(k){const v=localStorage.getItem(k);if(!v)return null;try{return JSON.parse(v.startsWith('lz:')?LZString.decompressFromUTF16(v.slice(3)):v)}catch(e){return 'bad'}}
+function nameOf(k){let suf=k.slice(LS.length),extra='';for(const t of['-prev','-safe'])if(suf.endsWith(t)){suf=suf.slice(0,-t.length);extra=t==='-prev'?' (backup)':' (safety copy)'}return (NAMES[suf]||('Save '+suf))+extra}
+function dl(d,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download=name.replace(/[^A-Za-z0-9 ._-]/g,'')+'.island';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
+const keys=Object.keys(localStorage).filter(k=>k.startsWith(LS)).sort();const L=document.getElementById('list');
+if(!keys.length)L.innerHTML='<div class="card warn"><b>No saved islands found in this browser.</b><p>If you have a .island file (like "My island year 11.island" in your Island Builder folder), open the game and drag it onto the page.</p></div>';else L.innerHTML='';
+for(const k of keys){const d=get(k),c=document.createElement('div');c.className='card';const nm=nameOf(k);
+ if(!d||d==='bad'){c.innerHTML='<b>'+nm+'</b><div class="meta">This save could not be read.</div>';L.appendChild(c);continue}
+ const homes=(d.o||[]).filter(o=>['hut','longhouse','camp'].includes(o[0])).length,bld=(d.o||[]).filter(o=>!['tree','oak','pine','scrub','palm','rock','flower'].includes(o[0])).length;
+ c.innerHTML='<b>'+nm+'</b><div class="meta">Year '+(d.year||1)+', day '+(d.day||1)+' · '+bld+' buildings · '+homes+' homes · saved '+(d.at?new Date(d.at).toLocaleString():'?')+'</div>';
+ const b1=document.createElement('button');b1.textContent='Download as a file';b1.onclick=()=>dl(d,nm);c.appendChild(b1);
+ const b2=document.createElement('button');b2.className='alt';b2.textContent='Make this my home island';b2.onclick=()=>{if(!confirm('Make "'+nm+'" your home island? Your current home island is kept as a safety copy.'))return;const cur=localStorage.getItem(LS);if(cur)localStorage.setItem(LS+'-safe',cur);localStorage.setItem(LS,localStorage.getItem(k));localStorage.setItem('pf-cur','home');b2.outerHTML='<p class="ok">Done. Open the game and it will load this island.</p>'};c.appendChild(b2);L.appendChild(c)}
+const back=document.createElement('p');back.innerHTML='<a href="./">Back to the game</a>';document.body.appendChild(back);
+</script></body></html>
